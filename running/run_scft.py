@@ -1,12 +1,11 @@
 """ This file contains functions related to preparing GAN outputs
-for SCFT,running SCFT, and collecting the data from it """
+for SCFT, running SCFT, and collecting the data from it """
 
 import shutil
 import os
 import subprocess
 import datetime
 import csv
-import json
 from pathlib import Path
 from enum import Enum
 from itertools import repeat
@@ -28,37 +27,12 @@ f_DG = 2.74517041186 # free energy of the double gyroid phase
 max_iterations = 2500
 
 # little enum for compare_groups(). Could be added to other functions maybe
-OutputType = Enum("OutputType", "STDOUT_ONLY STDOUT_AND_FILE FILE_ONLY")
 
 def set_basic_config(filename = None, level = logging.INFO, format = '%(asctime)s [%(levelname)s] %(message)s'):
     """ Initializes the configs of the logging module
     THIS FUNCTION MUST BE CALLED TO ENSURE LOGGING WORKS CORRECTLY"""
     logging.basicConfig(force = True, level = level, filename = filename, format = format)
 
-def print_hello():
-    logger.info("hello world")
-
-def print_output(output: str, output_type: OutputType, out_file: str):
-    """Prints output to a location decided by the user using the OutputType enum.
-    This function should always return True\n
-    output: The text to output\n
-    write_output: Where to put this output. Options are "STDOUT_ONLY",
-    "STDOUT_AND_FILE", and "FILE_ONLY". Both file options will append text\n
-    out_file: The path to write the text output of this function to, if output_type is
-    STDOUT_ONLY or STDOUT_AND_FILE\n
-    NOTE: This function automatically appends a new line character "\\n" to file outputs."""
-    match output_type:
-        case OutputType.STDOUT_ONLY:
-            logger.info(output)
-        case OutputType.STDOUT_AND_FILE:
-            logger.info(output)
-            with open(out_file, "a") as f:
-                f.write(output + "\n")
-        case OutputType.FILE_ONLY:
-            with open(out_file, "a") as f:
-                f.write(output + "\n")
-
-    return True
     
 def calc_state(in_path: str, log_name = "log", debug = False):
     """Returns (and prints if debug is enabled) some information about the state
@@ -266,7 +240,7 @@ def prepare_files_second(in_path: str, dir_names: list[str], out_path: str,
         where name is present in dir_names. Defaults to "out/w.bf"\n
         debug: Whether to print extra information for debugging\n
         NOTE: To fully prepare for second-step SCFT calculations, one must also use
-        fix_w_basis() (or fix_w_basis_dir(), which can be used on initialized
+        save_w_basis() (or save_w_basis_dir(), which can be used on initialized
         SCFT directories) to fix each w.bf file.
         """
     if len(dir_names) <= 0:
@@ -317,57 +291,6 @@ def prepare_files_second(in_path: str, dir_names: list[str], out_path: str,
     else:
         if debug:
             logger.debug(in_path, "does not exist or is not a directory! Skipping...")
-
-def fix_w_basis(in_path: str, out_path: str, debug = False):
-    """ NOTE: This function is deprecated. save_w_basis() accomplishes the
-        same things but is more consistent and safer. It should be possible
-        to run it on the same file twice without creating issues.
-        Fixes w.bf (W basis) files outputted from the first pass of SCFT,
-        by:
-            -changing the crystal system from orthorhombic to triclinic\n
-            -chaning the number of cell parameters from 3 to 6\n
-            -appending the 3 cell parameters 0, 0, and 1.5707963\n
-            -limiting the amount of basis functions from 32768 to 17000\n
-        See README.md: Second SCFT Step for more information on how to know if a
-        w.bf file should be run through this function.\n
-        in_path: A path to a properly structured w.bf file (see above)\n
-        out_path: A path to output the fixed w.bf file to
-        (this will often be the same as out_path)\n
-        debug: Whether to print extra information for debugging\n"""
-    if debug:
-        logger.debug("Debug mode ON for fix_w_basis")
-        logger.debug("In path:", in_path)
-        logger.debug("Out path:", out_path)
-    
-    with open(in_path, "r") as f:
-        # read as lines for easier processing
-        lines = f.readlines()
-
-    if debug:
-        logger.debug("Initial line 5:", lines[4])
-        logger.debug("Initial line 7:", lines[6])
-        logger.debug("Initial line 9:", lines[8])
-        logger.debug("Initial line 15:", lines[13])
-
-    # change crystal_system to be triclinic
-    lines[4] = lines[4].rstrip("orthorhombic\n") + "triclinic\n"
-
-    # fix N_cell_param
-    lines[6] = lines[6].rstrip("3\n") + "6\n"
-
-    # fix cell_param
-    lines[8] = lines[8].rstrip("\n") + "    0.000    0.000    1.5707963\n"
-
-    lines[14] = lines[14].rstrip("32768\n") + "17000\n"
-
-    if debug:
-        logger.debug("Final line 5:", lines[4])
-        logger.debug("Final line 7:", lines[6])
-        logger.debug("Final line 9:", lines[8])
-        logger.debug("Final line 15:", lines[13])
-
-    with open(out_path, "w") as f:
-        f.writelines(lines)
 
 def save_w_basis(in_dir: str, names: list[str], sub_name = "w.bf", debug = False):
     """ Attempts to save w.bf (W basis) files that have been accidentally run through fix_w_basis()
@@ -1738,149 +1661,3 @@ def copy_files(pre_path: str, files: list[tuple[str, str]], temp_dir: str, name_
 
         shutil.copy((Path(pre_path) / trial / mid_path / name / post_path).absolute(), (Path(temp_dir) / f"{translation_name}_{name}_{name_end}").absolute())
 
-# print(get_first_in_cluster_fe(improved_uniques(sorted(combine_lists(read_multi_csv(["first_run"])), key = lambda x: x[0]))))
-
-# # colors = dynamic_hex_rainbow(["first_run", "second_run", "third_run", "fourth_run", "eighth_run", "ninth_run", "tenth_run", "eleventh_run", "twelfth_run", "thirteenth_run"], 0.5, 1.0, max_clamp = 1.0)
-
-# groups = improved_uniques(combine_lists(read_multi_csv(["first_run", "second_run", "third_run", "fourth_run", "eighth_run", "ninth_run", "tenth_run", "eleventh_run", "twelfth_run", "thirteenth_run"])),
-#                           const = f_DG, excluded_vals= [-1 - f_DG])
-
-# print(len(get_first_in_cluster(groups)))
-
-# 
-# print(groups)
-
-# print(cluster_histogram(groups[2.70642211386], "ztest.png", debug = True))
-
-# multi_cluster_histograms(groups, "zimages", debug = True)
-
-# groups_2 = {}
-
-# for k, v in groups.items():
-#     if k > 3:
-#         groups_2[k] = v
-
-# print(groups_2)
-
-# multi_cluster_histograms(groups_2, "all_excl", debug = True)
-
-# x = [v for v in groups.values() if v[1] < 3]
-
-# groups3 = []
-
-# for v in groups.values():
-#     for g in v:
-#         if g[0] < 0:
-#             groups3.append(g)
-
-# # print(groups3)
-
-# #[v for v in groups.values() for g in v if g[0] < 3]
-
-# cluster_histogram(groups3,out_path= "zall_comp.png", bins = 2000, colors = colors)
-# cluster_histogram(combine_lists(groups.values()),out_path= "zall.png", bins = 500, colors = colors)
-
-
-# ch = 0
-# for name, g in groups.items():
-#     print(f"{name}:\t {len(g)}", end = "   ")
-#     temp = f"{name}:\t {len(g)}   "
-#     ch += len(temp)
-#     if (ch > 90):
-#         print("")
-#         ch = 0
-# print("")
-
-# def compare_group(group_1: list[list[float | list[str]]], group_2: list[list[float | list[str]]],
-#                   output_type = OutputType.STDOUT_ONLY, out_path = "out.txt"):
-#     for num, vals in group_1:
-#         for val in vals:
-#             found = False
-#             for num2, vals2 in group_2:
-#                 if val in vals2:
-#                     found = True
-                    
-#                     if sorted(vals) != sorted(vals2):
-#                         print(f"diff detected! num: {num}, vals: {vals}, val: {val}, num2: {num2}, vals2: {vals2}")
-#             if not found:
-#                 print("something goes here if its not found maybe")
-
-# def compare_groups(json_path: str, output_type = OutputType.STDOUT_ONLY, out_path = "out.txt"):
-#     """Finds the difference between groups created by find_neighbors_list().\n
-#     json_path: The path to the JSON file to use data from. Must contain the keys
-#     "groups", pointing to a list of lists structured like:\n
-#         [[1.0, ['1', '2', '3']]], where 1.0 is the value of
-#         the group, and '1', '2', and '3' are its constituents.
-#         While this is only an example of one group list, "groups"
-#         consists of all group lists to review. A full example of groups could be:
-#         [[[1.0, ['1', '2', '3']]], [[1.2, ['3']], [1.0, ['2', '1']]]]
-#     Additionally, "num_groups" can be used to specify
-#     the number of groups to review. If larger than len(groups)
-#     or not present in json_path, it will default to len(groups).
-#     Finally, group_names can be used to specify the names of different
-#     group lists present in "groups". If not present all names will default
-#     to their index (starting at 1 instead of 0) within "groups". If present but shorter than len(groups),
-#     all groups without a name will be assigned their index (starting at 1 instead of 0) as their name.\n
-#     write_output: Where to put the output of this file. Options are "STDOUT_ONLY",
-#     "STDOUT_AND_FILE", and "FILE_ONLY".\n
-#     out_path: The path to write the text output of this function to, if output_type is
-#     STDOUT_ONLY or STDOUT_AND_FILE\n
-#     debug: Whether to print extra information for debugging\n"""
-
-#     with open(json_path, "r") as f:
-#         data = json.load(f)
-
-#     if 'groups' in data:
-#         print_output("Found groups! Continuing...", output_type, out_path)
-#         groups = data['groups']
-
-#     else:
-#         print_output("No groups found. Exiting function...", output_type, out_path)
-#         return
-
-#     group_num = len(groups)
-#     if 'num_groups' in data:
-#         group_num = data['num_groups']
-#         print_output(f"Found number of groups: {group_num}", output_type, out_path)
-#         if group_num > len(groups):
-#             group_num = len(groups)
-#             print_output(f"Number of groups is too big! Overriding to: {group_num}", output_type, out_path)
-#     else:
-#         print_output(f"No number of groups found. Defaulting to length of groups: {group_num}", output_type, out_path)
-
-#     if 'group_names' in data:
-#         group_names = data['group_names']
-#         print_output(f"Found group names: {group_names}", output_type, out_path)
-#         if len(group_names) < group_num:
-#             while len(group_names) < group_num:
-#                 group_names.append(len(group_names) + 1)
-#             print_output(f"Too few group names found! Appending default names: {group_names}", output_type, out_path)
-
-#     else:
-#         group_names = []
-#         while len(group_names) < group_num:
-#                 group_names.append(len(group_names) + 1)
-#         print_output(f"No group names found! Adding default names: {group_names}", output_type, out_path)
-
-# compare_groups("temp.json", OutputType.STDOUT_AND_FILE)
-
-# review_csv_timings("./first_run/data/scft_2_timings.csv", sec_div = 3600, debug = True)
-
-
-# prepare_files("initial_guesses", "initial_guesses_prep", "rgrid", "param", "command", "run", True)
-# execute_num("out_prepared", 1, 250, True, True, "timings.csv", True)
-
-# to_csv("out_prepared", "output.csv")
-# to_csv_num("scft_data/out_prepared", 1, 250, "output_new.csv", True)
-
-# prepare_files('initial_guesses', 'the_files', 'rgrid.rf', "param", "command", "run", True, lambda a: a.rstrip(".rf"))
-
-# # prepare_files("initial_guesses", "initial_guesses_prep", "rgrid", "param", "command", "run", True)
-# execute_dir("the_files", True, True, "the_files/timings.csv", True)
-
-# # to_csv("out_prepared", "output.csv")
-# to_csv("the_files", "the_files/output.csv", True)
-
-# f_e = read_csv_col("scft_data/output.csv", "free_energy", lambda text: float(text), True)
-# # names = read_csv_col("output.csv", "name", debug = True)
-# find_neighbors(f_e, epsilon = 0.000012, tol_debug = False, debug = True)
