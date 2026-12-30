@@ -206,7 +206,8 @@ class Job:
             initialize when running `create_script()`, containing various 
             "template parameters". See `read_template()` for a description of 
             what template parameters are.
-        param: The parameters to use to fill in the template<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+        param: The parameters to use to fill in the template. See `README.md` 
+            and `running/auto_running/param.json` for more detailed information.
         slurm_path: The path to the Slurm script to run when `schedule()` is 
             called. The initialized template script from `template_path` will 
             be written here when `create_script()` is called.
@@ -637,7 +638,8 @@ class BranchedJob(Job):
             initialize when running `create_script()`, containing various 
             "template parameters". See `read_template()` for a description of 
             what template parameters are.
-        param: The parameters to use to fill in the template<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+        param: The parameters to use to fill in the template. See `README.md` 
+            and `running/auto_running/param.json` for more detailed information.
         slurm_path: The path to the Slurm script to run when `schedule()` is 
             called. The initialized template script from `template_path` will 
             be written here when `create_script()` is called. This path should end in ".sh". A temporary file will be created with instances of ".sh" removed and with "_no_array.sh" appended. This file will resolve most template parameters, but will leave "{ARRAY}", "{NUM}", and "{BRANCH}" until `schedule()` is called.
@@ -1033,7 +1035,8 @@ def scft_callback(job: BranchedJob):
 
     See Also:
         BranchedJob: Represents a group of "branched" Slurm jobs.
-        scft_array_timeout_check: <<<<<<<<<<<<<<<<<<
+        scft_array_timeout_check: Checks individual SCFT `log` files to locate 
+            calculations that have not finished/timed out.
     """
     # use code from print_dirs.py to find which ones are left, in array form
     left = scft_array_timeout_check(str(Path(job.param['abs_path']) / job.param['name'] / job.param['job_dir_name']))
@@ -1347,7 +1350,7 @@ def scft_1_time(run_path: Path, param: dict):
 
 def prep_scft_2(run_path: Path, co_gans_path: Path, param: dict):
     """Prepares subdirectories to be run through SCFT step 2 using a directory 
-    of SCFT step 1 calculations<<<<<<<<<<<<<<.
+    of SCFT step 1 calculations.
     
     Originally from `scft_helpers.py` (name PREP_SCFT_2, number 3). This 
     provides a more simple interface for using the function

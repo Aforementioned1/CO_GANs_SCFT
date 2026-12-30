@@ -1,5 +1,6 @@
-""" This file contains functions related to preparing GAN outputs
-for SCFT, running SCFT, and collecting the data from it """
+"""This file contains functions related to preparing GAN outputs
+for SCFT, running SCFT, and collecting data from SCFT.
+"""
 
 import shutil
 import os
@@ -7,7 +8,6 @@ import subprocess
 import datetime
 import csv
 from pathlib import Path
-from enum import Enum
 from itertools import repeat
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
@@ -29,42 +29,58 @@ max_iterations = 2500
 # little enum for compare_groups(). Could be added to other functions maybe
 
 def set_basic_config(filename = None, level = logging.INFO, format = '%(asctime)s [%(levelname)s] %(message)s'):
-    """ Initializes the configs of the logging module
+    """Initializes the configs of the logging module.
+
     THIS FUNCTION MUST BE CALLED TO ENSURE LOGGING WORKS CORRECTLY"""
     logging.basicConfig(force = True, level = level, filename = filename, format = format)
 
     
 def calc_state(in_path: str, log_name = "log", debug = False):
-    """Returns (and prints if debug is enabled) some information about the state
-    of a given SCFT calculation based on its log file. A list of possible outputs
-    from this program is provided below. While this function is not yet
-    widely used within this repository, there are many instances of similar code that
-    could later be replaced.\n
-    in_path: A directory with a log file to review."\n
-    log_name: The name of the SCFT log file to review. Should almost always be "log".\n
-    debug: Whether to print extra information for debugging\n
-    Output codes are divided into three categories: Success (SUC), Warning (WARN) and Error (ERR).\n
-    SUC is used for any SCFT calculations that successfully finished, regardless of convergence.\n
-    WARN is used for any SCFT calculations that are partially finished or have not started.\n
-    ERR is used for more serious problems (currently only if the directory at in_path does not exist).\n
-    Each category's constituents begin with the category, followed by an underscore and any
-    additional information. This allows for easier sorting of outputs, while still giving users
-    the power to view more details about the state of the calculation. get_state_cat() provides
-    a simple utility that runs this function and only returns the category of the output.\n
-    List of all potential outputs:\n
-    SUC_CONV: The SCFT calculation successfully converged\n
-    SUC_MAX_ITER: The SCFT calculation reached the max amount of iterations without converging.
-    This output takes precedence over SUC_NO_CONV, though any SUC_MAX_ITER should also meet the
-    requirements for SUC_NO_CONV\n
-    SUC_NO_CONV: The SCFT calculation did not converge. This is for a rare edge case in which
-    an SCFT initial guess creates a tolerance value of "NaN", crashing SCFT.\n
-    WARN_EDGE: The SCFT calculation "converged", but was likely terminated before it could finish.
-    WARN_NO_LOG: The SCFT calculation has not log file and has therefore presumably not
-    started running.\n
-    WARN_NO_ITER: The SCFT log file has no recorded iterations\n
-    WARN_NOT_FIN: The SCFT calculation has not finished running.
-    WARN_NO_ITER takes precedence over this.\n
-    ERR_NO_DIR: There is no directory at the path in_path"""
+    """Returns some information about the state of a given SCFT calculation based on its log file.
+    
+    A list of possible outputs from this program is provided below.
+
+    Args:
+        in_path: A directory with a log file to review."\n
+        log_name: The name of the SCFT log file to review. Should almost always 
+            be "log".\n
+        debug: Whether to print extra information for debugging\n
+
+    Returns:
+        A string output code based on the status of the SCFT log file located 
+        at `in_path`/`log+name`.
+
+        Output codes are divided into three categories: Success (SUC), Warning 
+        (WARN) and Error (ERR).\n
+        SUC is used for any SCFT calculations that successfully finished, 
+        regardless of convergence.\n
+        WARN is used for any SCFT calculations that are partially finished or 
+        have not started.\n
+        ERR is used for more serious problems (currently only if the directory 
+        at in_path does not exist).\n
+        Each category's constituents begin with the category, followed by an 
+        underscore and any additional information. This allows for easier 
+        sorting of outputs, while still giving users the power to view more 
+        details about the state of the calculation. get_state_cat() provides a 
+        simple utility that runs this function and only returns the category of 
+        the output.\n
+        List of all potential outputs:\n
+        SUC_CONV: The SCFT calculation successfully converged\n
+        SUC_MAX_ITER: The SCFT calculation reached the max amount of iterations 
+            without converging.
+            This output takes precedence over SUC_NO_CONV, though any 
+            SUC_MAX_ITER should also meet the requirements for SUC_NO_CONV\n
+        SUC_NO_CONV: The SCFT calculation did not converge. This is for a rare  
+            edge case in which an SCFT initial guess creates a tolerance value 
+            of "NaN", crashing SCFT.\n
+        WARN_EDGE: The SCFT calculation "converged", but was likely terminated before it could finish.
+        WARN_NO_LOG: The SCFT calculation has not log file and has therefore presumably not
+        started running.\n
+        WARN_NO_ITER: The SCFT log file has no recorded iterations\n
+        WARN_NOT_FIN: The SCFT calculation has not finished running.
+        WARN_NO_ITER takes precedence over this.\n
+        ERR_NO_DIR: There is no directory at the path in_path
+    """
 
     in_dir = Path(in_path)
 
@@ -136,21 +152,32 @@ def calc_state(in_path: str, log_name = "log", debug = False):
         return "ERR_NO_DIR"
 
 def get_state_cat(in_path: str, log_name = "log", debug = False):
-    """Returns (and prints if debug is enabled) some categorical information about the
-    state of a given SCFT calculation based on its log file. While this function is not yet
-    widely used within this repository, there are many instances of similar code that
-    could later be replaced. This function calls calc_state() with the provided parameters
-    but only outputs the category ("SUC", "WARN" or "ERR") for easier string comparison.
-    Some more detailed information about the categories is given below.\n
-    in_path: A directory with a log file to review."\n
-    log_name: The name of the SCFT log file to review. Should almost always be "log".\n
-    debug: Whether to print extra information for debugging\n
-    SUC is used for any SCFT calculations that successfully finished, regardless of convergence.\n
-    WARN is used for any SCFT calculations that are partially finished or have not started.\n
-    ERR is used for more serious problems (currently only if the directory at in_path does not exist).\n
-    NULL is a special category exclusive to get_state_cat() that represents a problem that occured with
-    calc_state() where no category could be found at the start of the string.\n
-    For more detailed outputs, use calc_state()."""
+    """Returns (and prints if debug is enabled) some categorical information about the state of a given SCFT calculation based on its log file.
+    
+    This function calls calc_state() with the provided parameters but only outputs the category ("SUC", "WARN" or "ERR") for easier string comparison. Some more detailed information about the categories is given below. For more detailed outputs, use calc_state().
+
+    Args:
+        in_path: A directory with an SCFT log file named `log_name` to review.
+        log_name: The name of the SCFT log file to review. Should almost always 
+            be "log".
+        debug: Whether to print extra information for debugging.
+        
+    Returns:
+        The category of the provided SCFT log file's state, being "SUC", 
+        "WARN", or "ERR".\n
+        SUC is used for any SCFT calculations that successfully finished, 
+        regardless of convergence.\n
+        WARN is used for any SCFT calculations that are partially finished or 
+        have not started.\n
+        ERR is used for more serious problems (currently only if the directory 
+        at `in_path` does not exist).\n
+        NULL is a special category exclusive to `get_state_cat()` that 
+        represents a problem that occured with `calc_state()` where no category 
+        could be found at the start of the string.
+
+    See Also:
+        calc_state:<<<<<<<<<<<<<
+    """
 
     state = calc_state(in_path = in_path, log_name = log_name, debug = debug)
 
@@ -165,18 +192,35 @@ def get_state_cat(in_path: str, log_name = "log", debug = False):
 def prepare_files(in_path: str, out_path: str, out_name: str,
                   param_path: str, command_path: str, run_path: str, debug = False,
                   in_name_lambda = lambda a: a.lstrip("guess_").rstrip(".rf")):
-    """ Prepares inputs so that they can be easily run with execute.\n
-        in_path: A path to a directory to copy .rf files from\n
-        out_path: A path to a directory to copy the .rf files to
-        and to prepare for PSCF in. Should not end in /\n
-        out_name: The string used to rename all .rf files to (for easier execution).
-        Defaults to rgrid.rf [ADDDDDDD]\n
-        param_path: A path to the parameter file to use. Will be copied to out_path/name/param\n
-        command_path: A path to the command file to use. Will be copied to out_path/name/command\n
-        run_path: A path to run file to use. Will be copied to out_path/name/run\n
-        in_name_lambda: A lambda to alter directory names.
-        By default, removes leading "guess_" and trailing ".rf"\n
-        debug: Whether to print extra information for debugging\n"""
+    """Prepares GAN guesses so that they can be easily run with `execute()`.
+
+    This function creates a directory containing subdirectories for each GAN 
+    guess that follow the general SCFT step 1 directory schema. This schema can 
+    be found in `README.md`.
+
+    Args:
+        in_path: An absolute or relative path to a directory to copy .rf GAN 
+            guess files from.
+        out_path: An absolute or relative path to a directory to prepare SCFT 
+            subdirectories in. Should not end in "/".
+        out_name: The string used to rename all .rf files to (for easier 
+            execution). This should usually be "rgrid.rf".
+        param_path: An absolute or relative path to the PSCF parameter file to 
+            use. Will be copied to `out_path`/[name]/param, where [name] is the 
+            name of the SCFT directory.
+        command_path: An absolute or relative path to the PSCF command file to 
+            use. Will be copied to `out_path`/[name]/command, where [name] is 
+            the name of the SCFT directory.
+        run_path: An absolute or relative path to PSCF run file to use. Will be 
+            copied to `out_path`/[name]/run, where [name] is the name of the 
+            SCFT directory.
+        in_name_lambda: A lambda to alter directory names based on the file 
+            name of the initial guess. By default, removes leading "guess_" and trailing ".rf".
+        debug: Whether to print extra information for debugging.
+
+    See Also:
+        prepare_files_second:<<<<<<<<<<<<<
+    """
     if debug:
         logger.debug("Debug mode ON for prepare_files")
         logger.debug("In path:", in_path)
@@ -293,17 +337,28 @@ def prepare_files_second(in_path: str, dir_names: list[str], out_path: str,
             logger.debug(in_path, "does not exist or is not a directory! Skipping...")
 
 def save_w_basis(in_dir: str, names: list[str], sub_name = "w.bf", debug = False):
-    """ Attempts to save w.bf (W basis) files that have been accidentally run through fix_w_basis()
-        multiple times.\n
-        in_dir: A path to a directory with subdirectories names to attempt to save\n
-        names: A list of names to attempt to save
-        sub_name: The name of w.bf file to look for. Defaults to "w.bf". An example
-        full path would be in_dir / names[0] / sub_name\n
-        debug: Whether to print extra information for debugging\n"""
-    # if debug:
-    #     print("Debug mode ON for fix_w_basis")
-    #     print("In path:", in_path)
-    #     print("Names:", names)
+    """"Saves" w.bf (W basis) files that have not been prepared for SCFT step 2.
+
+    Between SCFT steps 1 and 2, the w.bf files outputted from PSCF must be 
+    slightly modified. First, the crystal system mmust be changed from 
+    "orthorhombic" to "triclinic". Second, the number of cell parameters must 
+    be changed from 3 to 6. Third, the numbers 0, 0, and 1.5707963 must be 
+    appended to the existing cell parameters. Finally, the amount of basis 
+    functions must be limited from 32768 to 17000. These changes were 
+    determined based on analysis of DRUM files.
+
+    Args:
+        in_dir: A path to a directory with subdirectories with present in 
+            `names` to fix.
+        names: A list of subdirectories to fix. Each subdirectory must be  
+            present in `in_dir`, and must contain a file named `sub_name`.
+        sub_name: The name of w.bf file to look for. Defaults to (and should 
+            almost always be) "w.bf".
+        debug: Whether to print extra information for debugging.
+
+    See Also:
+        save_w_basis_dir:<<<<<<<<<<<<    
+    """
 
     in_path = Path(in_dir)
 
@@ -345,6 +400,32 @@ def save_w_basis(in_dir: str, names: list[str], sub_name = "w.bf", debug = False
             f.writelines(lines)
 
 def save_w_basis_dir(in_dir: str, numerical = True, sub_name = "w.bf", debug = False):
+    """"Saves" a directory of w.bf (W basis) files that have not been prepared 
+    for SCFT step 2.
+    
+    Between SCFT steps 1 and 2, the w.bf files outputted from PSCF must be 
+    slightly modified. First, the crystal system mmust be changed from 
+    "orthorhombic" to "triclinic". Second, the number of cell parameters must 
+    be changed from 3 to 6. Third, the numbers 0, 0, and 1.5707963 must be 
+    appended to the existing cell parameters. Finally, the amount of basis 
+    functions must be limited from 32768 to 17000. These changes were 
+    determined based on analysis of DRUM files.
+
+    Args:
+        in_dir: A path to a directory with subdirectories with present in 
+            `names` to fix.
+        numerical: Whether all subdirectories in `in_dir` have numerical names. 
+            If True, this function will fix w.bf files in ascending order of number.
+        sub_name: The name of w.bf file to look for. Defaults to (and should 
+            almost always be) "w.bf".
+        debug: Whether to print extra information for debugging.
+
+    Note:
+        This function does NOT call `save_w_basis()` for each file. Instead, it contains the code of `save_w_basis()`.
+
+    See Also:
+        save_w_basis:<<<<<<<<<<<<    
+    """
     in_path = Path(in_dir)
 
     for n in sorted(in_path.iterdir(), key = lambda d: int(d.stem) if numerical else d):
@@ -382,99 +463,6 @@ def save_w_basis_dir(in_dir: str, numerical = True, sub_name = "w.bf", debug = F
 
         with open((in_path / n / sub_name).absolute(), "w") as f:
             f.writelines(lines)    
-
-def fix_w_basis_dir(in_path: str, ignored_names: list[str], out_path: str,
-                    in_name: str, out_name: str, write_fixed = False,
-                    fixed_path = "fixed.csv", debug = False):
-    """ Fixes several w.bf (W basis) files outputted from the first pass of SCFT,
-        by:
-            -changing the crystal system from orthorhombic to triclinic\n
-            -chaning the number of cell parameters from 3 to 6\n
-            -appending the 3 cell parameters 0, 0, and 1.5707963\n
-            -limiting the amount of basis functions from 32768 to 17000\n
-        See README.md: Second SCFT Step for more information on how to know if a
-        w.bf file should be run through this function. Unlike fix_w_basis(),
-        this function allows for the fixing of several w.bf files within initialized
-        SCFT directories.\n
-        in_path: A path to a directory containing initialized SCFT subdirectories\n
-        ignored_names: A list of string names to skip running. This feature
-        can be used to prevent fixing the same file twice, as this will cause
-        the file to have the extra text appended twice\n
-        out_path: A path to a directory to output the fixed w.bf files to,
-        while preserving each w.bf's corresponding parent directory.
-        This should almost always be the same as in_path.\n
-        in_name: The sub-path to be used to locate w.bf files within each subdirectory.
-        Full paths will look like in_path/dir_name/in_name, where dir_name is a directory
-        within in_path that is not present in ignored_names.\n
-        out_name: The sub-path to be used to output w.bf files within each subdirectory to.
-        Full paths will look like out_path/dir_name/out_name, where dir_name is a directory
-        within in_path that is not present in ignored_names.\n
-        write_fixed: Whether to write the names of each directory that was fixed to a file.
-        This can later be read with read_csv_col and used as the ignored_names parameter.\n
-        fixed_path: The path to write the names of each directory that was fixed to.
-        Defaults to "fixed.csv". This parameter will not be used if write_fixed == False.
-        This function currently does not write the CSV header ("names") to the file,
-        so this must be done manually for now.
-        debug: Whether to print extra information for debugging\n"""
-    if debug:
-        logger.debug("Debug mode ON for fix_w_basis")
-        logger.debug("In path:", in_path)
-        logger.debug("Ignored names:", ignored_names)
-        logger.debug("Out path:", out_path)
-        logger.debug("In name:", in_name)
-        logger.debug("Out name:", out_name)
-        logger.debug("Write fixed:", write_fixed)
-        logger.debug("Write target:", fixed_path)
-
-    fixed_list = []
-    
-    dir_path = Path(in_path)
-    out = Path(out_path)
-    if dir_path.is_dir():
-        # find all directories located in in_path that have a name in dir_names
-        for dir in dir_path.iterdir():
-            # skip if ignored
-            if dir.name in ignored_names:
-                if debug:
-                    logger.debug(dir.name, "is ignored! Skipping...")
-            else:
-                # make sure each name is a directory
-                if dir.exists() and dir.is_dir():
-                    if debug:
-                        logger.debug("Current:", dir)
-                    # make a Pathlib Path object to the current target directory
-                    temp_out = out / dir.name
-                    # make all directories to out_path/dir
-                    temp_out.mkdir(parents = True, exist_ok = True)
-
-                    # if debug:
-                    #     print("In temp:", (dir / file_name))
-                    #     print("Out temp:", (temp_out / file_name))
-
-                    fix_w_basis(str(dir / in_name), str(temp_out / out_name))
-                    
-                    fixed_list.append(dir.name)
-
-                    if debug:
-                        logger.debug("Fixed", (dir / in_name), "to", (temp_out / out_name))
-                else:
-                    if debug:
-                        logger.debug(dir, "does not exist or is not a directory! Skipping...")
-    else:
-        if debug:
-            logger.debug(in_path, "does not exist or is not a directory! Skipping...")
-
-    if (write_fixed):
-        # add each name with linebreak
-        text = ""
-        for n in fixed_list:
-            text += n + "\n"
-        
-        # append to file to preserve any names already there
-        with open(fixed_path, 'a') as f:
-            f.write(text)
-
-    return fixed_list
 
 def run(entry: Path, timing = False, debug = False):
     """ Executes the run file for the provided entry.\n
@@ -1642,17 +1630,29 @@ def get_first_in_cluster(groups: dict[str, list[tuple[float, str, str]]]):
 
     return names
 
-def get_first_in_cluster_fe(groups: dict[str, list[tuple[float, str, str]]]):
-    """ Returns the free energy, name, and trial name of the first constituent of every inputted cluster\n
-    groups: The clusters to use"""
+def get_first_in_cluster_fe(groups: dict[str, list[tuple[float, str, str]]]) -> list[tuple[float, str, str]]:
+    """Compiles a list containing the value at the first index of each cluster 
+    in an `improved_uniques()`-style dict.
+
+    Args:
+        groups: The clusters to used. Should be an `improved_uniques()`-style dict.
+    
+    Returns:
+        A list containing the free energies, names, and trial names of the first constituent of every value (or cluster) in `dict`.
+
+    See Also:
+        improved_uniques:<<<<<<<<<<<<<<<<
+    """
     names = []
     for d in groups.values():
         names.append((d[0][0], d[0][1], d[0][2]))
 
     return names
 
-def copy_files(pre_path: str, files: list[tuple[str, str]], temp_dir: str, name_end = "c.rf", translations = TRANSLATIONS,
-               mid_path = "scft_2", post_path = "out/c.rf"):
+def copy_files(pre_path: str, files: list[tuple[str, str]], temp_dir: str, 
+        name_end = "c.rf", translations = TRANSLATIONS, mid_path = "scft_2", 
+        post_path = "out/c.rf"):
+    """Copies a list of files from """
     for name, trial in files:
         translation_name = trial
         for k, v in translations:
